@@ -207,18 +207,71 @@ function showFoodRisks(f){const r=foodRisks(f);if(!r.al.length&&!r.zap.length)re
  if(r.al.length)document.getElementById('rk_al').onclick=()=>{stopAdd(r.al,'аллергия');closeSheet();toast('Добавлено в стоп-лист');if(document.getElementById('s4').classList.contains('on'))RENDER.s4();if(document.getElementById('s6').classList.contains('on'))RENDER.s6()};
  if(r.zap.length)document.getElementById('rk_zap').onclick=()=>{stopAdd(r.zap,'запор');closeSheet();toast('Добавлено в стоп-лист');if(document.getElementById('s4').classList.contains('on'))RENDER.s4();if(document.getElementById('s6').classList.contains('on'))RENDER.s6()};
  document.getElementById('rk_no').onclick=closeSheet}
-function markReact(id,react){const arr=S.get('feed',[]);const f=arr.find(x=>x.id==id);if(!f)return;f.react=react;S.set('feed',arr);const rk=foodRisks(f.f);const names=react==='al'?(rk.al.length?rk.al:[f.f]):(rk.zap.length?rk.zap:[f.f]);stopAdd(names,react==='al'?'аллергия':'запор');toast('Отмечено: '+(react==='al'?'аллергия':'запор')+' — продукт в стоп-листе');if(document.getElementById('s1').classList.contains('on'))RENDER.s1();if(document.getElementById('s6').classList.contains('on'))RENDER.s6()}
+function markReact(id,react){const arr=S.get('feed',[]);const f=arr.find(x=>x.id==id);if(!f)return;
+ if(f.react===react){const ids=f.reactStop||[];if(ids.length)S.set('stop',S.get('stop',[]).filter(z=>!ids.includes(String(z.id))));delete f.react;delete f.reactStop;S.set('feed',arr);toast('Отметка снята, стоп-лист обновлён')}
+ else{if(f.reactStop&&f.reactStop.length)S.set('stop',S.get('stop',[]).filter(z=>!f.reactStop.includes(String(z.id))));
+  f.react=react;const rk=foodRisks(f.f);const names=react==='al'?(rk.al.length?rk.al:[f.f]):(rk.zap.length?rk.zap:[f.f]);
+  const before=new Set(S.get('stop',[]).map(z=>String(z.id)));stopAdd(names,react==='al'?'аллергия':'запор');
+  f.reactStop=S.get('stop',[]).filter(z=>!before.has(String(z.id))&&names.includes(z.n)).map(z=>String(z.id));
+  S.set('feed',arr);toast('Отмечено: '+(react==='al'?'аллергия':'запор')+' — продукт в стоп-листе')}
+ ['s1','s3','s4','s6'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})}
 function fmtD(d){if(!d)return '';const p=d.split('-');return p[2]+'.'+p[1]+'.'+p[0].slice(2)}
 function stopItem(x){return '<div class="entry"><span>'+esc(x.n)+' <span class="tag '+(x.r==='al'?'bad':'')+'">'+(x.r==='al'?'аллергия':'запор')+' · '+fmtD(x.d)+'</span></span><button class="x" data-delstop="'+x.id+'">✕</button></div>'}
 function stopListCard(){const st=S.get('stop',[]);if(!st.length)return card('Стоп-лист (реакции на еду)','<p class="hint">Пока пуст. Сюда попадают продукты с отмеченной реакцией — и сами по кнопке «В стоп-лист». Хранятся, пока вы не уберёте их вручную.</p>','heart');return card('Стоп-лист (временно не давать)',st.map(stopItem).join('')+'<p class="hint">Не давать 2–4 недели, потом попробовать заново малой порцией и понаблюдать 2–3 дня.</p>','heart')}
+function reactBtns(x){return '<span><button class="x" data-react="al" data-id="'+x.id+'" title="Отметить аллергию"'+(x.react==='al'?' style="background:#f6d5d5;border-radius:10px;color:#a34040;font-weight:700"':'')+'>🤒</button><button class="x" data-react="zap" data-id="'+x.id+'" title="Отметить запор"'+(x.react==='zap'?' style="background:#f6d5d5;border-radius:10px;color:#a34040;font-weight:700"':'')+'>⏳</button></span>'}
+function reactBtnsInner(x){return '<button class="x" data-react="al" data-id="'+x.id+'" title="Отметить аллергию"'+(x.react==='al'?' style="background:#f6d5d5;border-radius:10px;color:#a34040;font-weight:700"':'')+'>🤒</button><button class="x" data-react="zap" data-id="'+x.id+'" title="Отметить запор"'+(x.react==='zap'?' style="background:#f6d5d5;border-radius:10px;color:#a34040;font-weight:700"':'')+'>⏳</button>'}
 function daySummary(){const feeds=S.get('feed',[]).filter(x=>x.d===TODAY());const st=S.get('stop',[]);
  const rows=feeds.length?feeds.map(x=>{const rk=foodRisks(x.f);
-  return '<div class="entry"><span>'+x.t+' — '+esc(x.f)+(x.react?' <span class="tag bad">'+(x.react==='al'?'аллергия':'запор')+'</span>':'')+(rk.al.length?' <span class="tag bad">аллерген?</span>':'')+(rk.zap.length?' <span class="tag">запор?</span>':'')+'</span><span><button class="x" data-react="al" data-id="'+x.id+'" title="Отметить аллергию">🤒</button><button class="x" data-react="zap" data-id="'+x.id+'" title="Отметить запор">⏳</button></span></div>'}).join(''):'<p class="hint">Сегодня ещё не ели — добавьте кормление в быстром меню или Дневнике.</p>';
+  return '<div class="entry"><span>'+x.t+' — '+esc(x.f)+(x.react?' <span class="tag bad">'+(x.react==='al'?'аллергия':'запор')+'</span>':'')+(rk.al.length?' <span class="tag bad">аллерген?</span>':'')+(rk.zap.length?' <span class="tag">запор?</span>':'')+'</span>'+reactBtns(x)+'</div>'}).join(''):'<p class="hint">Сегодня ещё не ели — добавьте кормление в быстром меню или Дневнике.</p>';
  const tips=[];const reactToday=feeds.filter(x=>x.react);
  if(reactToday.some(x=>x.react==='al'))tips.push('Аллергия: продукт — не давать, наблюдайте за кожей и стулом. Повторная проба — через 2–4 недели малыми дозами. Если сыпь распространяется, есть отёк или рвота — к врачу немедленно.');
  if(reactToday.some(x=>x.react==='zap')||feeds.some(x=>foodRisks(x.f).zap.length))tips.push('Риск запора: больше воды, пюре из чернослива или кураги, свёкла, слива, кабачок; массаж животика по часовой стрелке и «велосипед». Нет стула 3 дня, живот твёрдый и болит — к педиатру.');
  if(!tips.length)tips.push('Реакций на еду сегодня не отмечено. Новые продукты вводите по одному и наблюдайте 2–3 дня.');
  return card('Итоги дня',rows+tips.map(t=>'<div class="box"><p>'+t+'</p></div>').join('')+(st.length?'<p class="strong" style="margin-top:10px">Стоп-лист</p>'+st.map(stopItem).join('')+'<p class="hint">Продукты из стоп-листа учитывайте и в меню дня, и в рецептах.</p>':''),'chart')}
+
+// ---------- разбор дня (умные советы) ----------
+function aiReport(){const d=TODAY();
+ const feeds=S.get('feed',[]).filter(x=>x.d===d);
+ const sleep=S.get('sleep',[]).filter(x=>x.d===d);
+ const sh=+(sleep.reduce((a,x)=>a+sleepDur(x.s,x.e),0)).toFixed(1);
+ const toilet=S.get('toilet',[]).filter(x=>x.d===d);
+ const mood=S.get('mood',[]).filter(x=>x.d===d);
+ const temp=S.get('temp',[]).filter(x=>x.d===d);
+ const health=S.get('health',[]).filter(x=>x.d===d).pop();
+ const mama=S.get('mama',[]).filter(x=>x.d===d).pop();
+ const fixToday=feeds.some(x=>foodRisks(x.f).zap.length);
+ const good=[],warn=[],try_=[];
+ if(sh>=11&&sh<=14)good.push('Сон в норме ('+durTxt(sh)+') — режим дня держится.');
+ else if(sh&&sh<10)warn.push('Сна маловато: '+durTxt(sh)+'. Норма в этом возрасте — 11–14 часов в сумме. Попробуйте уложить на ночь на 30–60 минут раньше и не пропускать дневной сон.');
+ else if(sh>14)try_.push('Сна больше нормы ('+durTxt(sh)+'). Если это разово — всё в порядке; если повторяется день-два — проверьте самочувствие.');
+ else warn.push('Сон сегодня не записан — добавьте через быстрое меню или таймер «Малыш уснул». Без него разбор неполный.');
+ if(!feeds.length)warn.push('Кормления не записаны — введите хотя бы основные приёмы пищи, тогда разбор дня станет точнее.');
+ else{
+  if(feeds.length<4)warn.push('Кормлений сегодня '+feeds.length+' — обычно в этом возрасте 4–5. Проверьте, не пропущен ли полдник или перекус.');
+  else good.push('Кормлений достаточно: '+feeds.length+' за день.');
+  const times=feeds.map(x=>x.t).sort();
+  if(times[0]>'10:00')try_.push('Первый приём пищи в '+times[0]+' — поздновато. Лёгкий завтрак до 10:00 помогает держать режим.');
+  let gapMax=0;for(let i=1;i<times.length;i++){const [h1,m1]=times[i-1].split(':').map(Number);const [h2,m2]=times[i].split(':').map(Number);gapMax=Math.max(gapMax,h2*60+m2-(h1*60+m1))}
+  if(gapMax>300)try_.push('Самый большой перерыв между кормлениями — '+Math.floor(gapMax/60)+' ч '+(gapMax%60)+' мин. Если малыш просит — предложите перекус: фруктовое пюре или йогурт.');
+ }
+ if(!toilet.length)warn.push('Записей о туалете нет. Если стула не было больше суток — добавьте воду, чернослив или свёклу (если они не в стоп-листе).');
+ else good.push('Туалет: записей сегодня — '+toilet.length+'.');
+ if(fixToday&&toilet.length<1&&!feeds.some(x=>x.react==='zap'))try_.push('Сегодня ели «закрепляющие» продукты, а стула ещё не было — следите за животиком: вода и «велосипед».');
+ if(feeds.some(x=>x.react==='al'))warn.push('Отмечена аллергия — продукт уже в стоп-листе. Наблюдайте за кожей и стулом; повторная проба — через 2–4 недели.');
+ if(feeds.some(x=>x.react==='zap'))warn.push('Отмечен запор — продукт в стоп-листе. Больше воды, чернослив, свёкла, массаж животика по часовой стрелке.');
+ const bad=mood.filter(x=>x.e>=2);
+ if(bad.length>=2)try_.push('Настроение дважды было «не очень». Частая причина в этом возрасте — недосып или голод: сверьте пункты про сон и перерывы в еде.');
+ const hot=temp.filter(x=>x.v>=37.5);
+ if(hot.length)warn.push('Температура '+Math.max.apply(null,hot.map(x=>x.v))+'° — наблюдайте, поите чаще; при 38° и выше или ухудшении свяжитесь с педиатром.');
+ else if(temp.length)good.push('Температура в норме.');
+ if(health&&health.m)try_.push('Сегодня давали препараты ('+esc(health.m)+') — запишите время следующего приёма, чтобы не сбиться.');
+ if(mama&&mama.e>=2)try_.push('И про вас: '+MMAMAL[mama.e]+' — вы тоже сегодня работали. 20 минут тишины или ранний отбой — не роскошь, а необходимость.');
+ if(!good.length&&!warn.length&&!try_.length)return card('Разбор дня','<p class="hint">Запишите кормления, сон и настроение — и здесь появится разбор дня с советами.</p>','flower');
+ return card('Разбор дня — советы помощника',
+  (good.length?'<p class="strong">✅ Что хорошо</p>'+good.map(t=>'<div class="box"><span class="bo">✅</span><p>'+t+'</p></div>').join(''):'')
+ +(warn.length?'<p class="strong">⚠️ На что обратить внимание</p>'+warn.map(t=>'<div class="box"><span class="bo">⚠️</span><p>'+t+'</p></div>').join(''):'')
+ +(try_.length?'<p class="strong">💡 Что попробовать</p>'+try_.map(t=>'<div class="box"><span class="bo">💡</span><p>'+t+'</p></div>').join(''):'')
+ +'<p class="hint">Разбор строится на устройстве по вашим записям за сегодня — без интернета и передачи данных куда-либо.</p>','flower')}
 
 const VACC=[
 ['БЦЖ — туберкулёз','роддом, первые дни','bcg'],
@@ -304,33 +357,50 @@ function zodiac(b){if(!b)return null;const bd=new Date(b+'T00:00');const m=bd.ge
 const EAST=['Крыса 🐀','Бык 🐂','Тигр 🐅','Кролик 🐇','Дракон 🐉','Змея 🐍','Лошадь 🐎','Коза 🐐','Обезьяна 🐒','Петух 🐓','Собака 🐕','Свинья 🐖'];
 function east(b){if(!b)return null;const y=new Date(b+'T00:00').getFullYear();return EAST[(y-4)%12]+' — '+y+' год'}
 
+// ---------- таймер сна ----------
+function sleepWakeSave(){const tm=S.get('timer',null);if(!tm)return;
+ openSheet('<div class="grip"></div><h2>🌙 Малыш проснулся</h2><p class="hint">Сон по таймеру: '+tm.hm+' — '+nowHM()+'</p><label>Как спал</label><div class="epick" id="sw_q">'+QSLEEP.map((e,i)=>'<button data-i="'+i+'">'+e+'</button>').join('')+'</div><button class="btn" id="sw_ok">Сохранить сон</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>');
+ let qi=-1;document.getElementById('sw_q').onclick=e=>{const b=e.target.closest('button');if(!b)return;qi=+b.dataset.i;[...document.getElementById('sw_q').children].forEach((c,j)=>c.classList.toggle('on',j===qi))};
+ document.getElementById('sw_ok').onclick=()=>{if(qi<0){toast('Выберите, как спал');return}const a=S.get('sleep',[]);a.push({id:Date.now(),d:TODAY(),s:tm.hm,e:nowHM(),q:qi});S.set('sleep',a);S.set('timer',null);closeSheet();toast('Сон записан по таймеру');['s0','s3','s6'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})}}
+
 // ---------- быстрое меню ----------
 function openQuick(kind){
  if(kind==='eat'){openSheet('<div class="grip"></div><h2>🍼 Еда</h2><label>Время</label><input type="time" id="qf_t" value="'+nowHM()+'"><label>Что кушал</label><input id="qf_f" placeholder="например: каша с бананом"><button class="btn" id="qf_ok">Сохранить</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>');
-  document.getElementById('qf_ok').onclick=()=>{const t=qf_t.value,f=qf_f.value.trim();if(!f){qf_f.focus();return}const a=S.get('feed',[]);a.push({id:Date.now(),d:TODAY(),t:t,f:f});S.set('feed',a);closeSheet();toast('Кормление сохранено в Дневник');showFoodRisks(f);if(document.getElementById('s1').classList.contains('on'))RENDER.s1();if(document.getElementById('s6').classList.contains('on'))RENDER.s6();if(document.getElementById('s7').classList.contains('on'))RENDER.s7();};}
- if(kind==='sleep'){openSheet('<div class="grip"></div><h2>🌙 Сон</h2><div class="row"><div style="flex:1"><label>С</label><input type="time" id="qs_s" value="'+nowHM()+'"></div><div style="flex:1"><label>По</label><input type="time" id="qs_e"></div></div><label>Как спал</label><div class="epick" id="qs_q">'+QSLEEP.map((e,i)=>'<button data-i="'+i+'">'+e+'</button>').join('')+'</div><button class="btn" id="qs_ok">Сохранить</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>');
+  document.getElementById('qf_ok').onclick=()=>{const t=qf_t.value,f=qf_f.value.trim();if(!f){qf_f.focus();return}const a=S.get('feed',[]);a.push({id:Date.now(),d:TODAY(),t:t,f:f});S.set('feed',a);closeSheet();toast('Кормление сохранено в Дневник');showFoodRisks(f);['s1','s6','s7'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})};}
+ if(kind==='sleep'){const tm=S.get('timer',null);
+  let html='<div class="grip"></div><h2>🌙 Сон</h2>';
+  if(tm){html+='<div class="box"><span class="bo">⏱</span><p>Таймер идёт с '+tm.hm+'. Нажмите кнопку ниже, когда малыш проснётся.</p></div><button class="btn green" id="qs_stop">⏹ Малыш проснулся</button><p class="hint" style="text-align:center;margin:2px 0 6px">…или запишите время вручную:</p>';}
+  else{html+='<button class="btn" id="qs_start">▶️ Малыш уснул — запустить таймер</button><p class="hint" style="text-align:center;margin:2px 0 6px">…или запишите время вручную:</p>';}
+  html+='<div class="row"><div style="flex:1"><label>С</label><input type="time" id="qs_s" value="'+nowHM()+'"></div><div style="flex:1"><label>По</label><input type="time" id="qs_e"></div></div><label>Как спал</label><div class="epick" id="qs_q">'+QSLEEP.map((e,i)=>'<button data-i="'+i+'">'+e+'</button>').join('')+'</div><button class="btn" id="qs_ok">Сохранить</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>';
+  openSheet(html);
   let qi=-1;document.getElementById('qs_q').onclick=e=>{const b=e.target.closest('button');if(!b)return;qi=+b.dataset.i;[...document.getElementById('qs_q').children].forEach((c,j)=>c.classList.toggle('on',j===qi))};
-  document.getElementById('qs_ok').onclick=()=>{const s=qs_s.value,e=qs_e.value;if(!s||!e||qi<0){toast('Укажите время и качество');return}const a=S.get('sleep',[]);a.push({id:Date.now(),d:TODAY(),s:s,e:e,q:qi});S.set('sleep',a);closeSheet();toast('Сон сохранён в Состояние и Статистику');if(document.getElementById('s3').classList.contains('on'))RENDER.s3();if(document.getElementById('s6').classList.contains('on'))RENDER.s6();};}
+  const sb=document.getElementById('qs_start');if(sb)sb.onclick=()=>{const t=new Date();S.set('timer',{st:t.getTime(),hm:p2(t.getHours())+':'+p2(t.getMinutes())});closeSheet();toast('Таймер сна запущен — откройте «Сон», когда малыш проснётся');['s0','s3'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})};
+  const sp=document.getElementById('qs_stop');if(sp)sp.onclick=()=>sleepWakeSave();
+  document.getElementById('qs_ok').onclick=()=>{const s=qs_s.value,e=qs_e.value;if(!s||!e||qi<0){toast('Укажите время и качество');return}const a=S.get('sleep',[]);a.push({id:Date.now(),d:TODAY(),s:s,e:e,q:qi});S.set('sleep',a);closeSheet();toast('Сон сохранён в Состояние и Статистику');['s3','s6','s7'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})};}
  if(kind==='potty'){openSheet('<div class="grip"></div><h2>🚽 Туалет</h2><label>Время</label><input type="time" id="qt_t" value="'+nowHM()+'"><label>Цвет</label><select id="qt_c">'+TCOLOR.map(c=>'<option>'+c+'</option>').join('')+'</select><label>Консистенция</label><select id="qt_k">'+TCONS.map(c=>'<option>'+c+'</option>').join('')+'</select><button class="btn" id="qt_ok">Сохранить</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>');
-  document.getElementById('qt_ok').onclick=()=>{const a=S.get('toilet',[]);a.push({id:Date.now(),d:TODAY(),t:qt_t.value,c:qt_c.value,k:qt_k.value});S.set('toilet',a);closeSheet();toast('Запись о туалете сохранена');if(document.getElementById('s3').classList.contains('on'))RENDER.s3();if(document.getElementById('s6').classList.contains('on'))RENDER.s6();};}
+  document.getElementById('qt_ok').onclick=()=>{const a=S.get('toilet',[]);a.push({id:Date.now(),d:TODAY(),t:qt_t.value,c:qt_c.value,k:qt_k.value});S.set('toilet',a);closeSheet();toast('Запись о туалете сохранена');['s3','s6'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})};}
  if(kind==='mood'){openSheet('<div class="grip"></div><h2>😊 Настроение на этот час</h2><div class="epick" id="qm_e">'+MOOD.map((e,i)=>'<button data-i="'+i+'">'+e+'</button>').join('')+'</div><button class="btn" id="qm_ok">Сохранить</button><button class="btn ghost" onclick="closeSheet()">Отмена</button>');
   let mi=-1;document.getElementById('qm_e').onclick=e=>{const b=e.target.closest('button');if(!b)return;mi=+b.dataset.i;[...document.getElementById('qm_e').children].forEach((c,j)=>c.classList.toggle('on',j===mi))};
-  document.getElementById('qm_ok').onclick=()=>{if(mi<0){toast('Выберите смайлик');return}const a=S.get('mood',[]);a.push({id:Date.now(),d:TODAY(),t:nowHM(),e:mi});S.set('mood',a);closeSheet();toast('Настроение сохранено');if(document.getElementById('s3').classList.contains('on'))RENDER.s3();if(document.getElementById('s6').classList.contains('on'))RENDER.s6();};}
+  document.getElementById('qm_ok').onclick=()=>{if(mi<0){toast('Выберите смайлик');return}const a=S.get('mood',[]);a.push({id:Date.now(),d:TODAY(),t:nowHM(),e:mi});S.set('mood',a);closeSheet();toast('Настроение сохранено');['s3','s6'].forEach(pid=>{const el=document.getElementById(pid);if(el.classList.contains('on'))RENDER[pid]()})};}
 }
 
 // ---------- вкладка 0: главное ----------
 RENDER.s0=()=>{
  const off=S.get('factIdx',0)%FACTS.length;
  const list=[];for(let i=0;i<10;i++)list.push(FACTS[(off+i)%FACTS.length]);
+ const tmr=S.get('timer',null);
+ const tmrCard=tmr?'<div class="card" style="border-color:#f6b967"><h2>🌙 Таймер сна идёт</h2><p class="p">Малыш уснул в '+tmr.hm+'. Когда проснётся — нажмите кнопку, и сон запишется сам.</p><button class="btn green" id="tmr_stop">⏹ Малыш проснулся — записать сон</button></div>':'';
  document.getElementById('s0').innerHTML=
  '<div class="qgrid">'
  +'<button class="qbtn" data-k="eat"><span class="ic p1">'+icon('eat')+'</span><span>Еда</span></button>'
  +'<button class="qbtn" data-k="sleep"><span class="ic p2">'+icon('sleep')+'</span><span>Сон</span></button>'
  +'<button class="qbtn" data-k="potty"><span class="ic p3">'+icon('potty')+'</span><span>Туалет</span></button>'
  +'<button class="qbtn" data-k="mood"><span class="ic p4">'+icon('mood')+'</span><span>Настроение</span></button></div>'
+ +tmrCard
  +card('Интересные факты',list.map((f,i)=>'<div class="box"><span class="bo">'+(off+i+1)+'.</span><p>'+f+'</p></div>').join('')+'<button class="btn ghost" id="fref">Обновить факты</button>','flower')
- +'<p class="hint" style="text-align:center;margin-bottom:20px">Данные из этих кнопок сами распределяются по вкладкам Дневник, Состояние и Статистика.</p>';
+ +'<p class="hint" style="text-align:center;margin-bottom:20px">версия 02.01 — таймер сна и разбор дня · отметки 🤒 и ⏳ переключаются<br>Данные из этих кнопок сами распределяются по вкладкам Дневник, Состояние и Статистика.</p>';
  document.getElementById('s0').onclick=e=>{const q=e.target.closest('.qbtn');if(q)openQuick(q.dataset.k)};
+ const tb=document.getElementById('tmr_stop');if(tb)tb.onclick=()=>sleepWakeSave();
  document.getElementById('fref').onclick=()=>{S.set('factIdx',S.get('factIdx',0)+10);RENDER.s0()};
 };
 
@@ -342,7 +412,7 @@ RENDER.s1=()=>{
  document.getElementById('s1').innerHTML=
  card('Малыш','<label>Имя ребёнка</label><input id="b_name" value="'+esc(b.name)+'" placeholder="Имя"><label>Дата рождения</label><input type="date" id="b_birth" value="'+b.birth+'">'
  +'<div style="margin-top:12px"><div class="kv"><span>Возраст</span><b>'+(age||'—')+'</b></div><div class="kv"><span>По гороскопу</span><b>'+(z||'—')+'</b></div><div class="kv"><span>Год кого</span><b>'+(e||'—')+'</b></div></div>','book')
- +card('Кормления сегодня',(feeds.length?feeds.map(f=>'<div class="entry"><span>'+f.t+' — '+esc(f.f)+(f.react?' <span class="tag bad">'+(f.react==='al'?'аллергия':'запор')+'</span>':'')+'</span><span><button class="x" data-react="al" data-id="'+f.id+'" title="Отметить аллергию">🤒</button><button class="x" data-react="zap" data-id="'+f.id+'" title="Отметить запор">⏳</button><button class="x" data-del="feed" data-id="'+f.id+'">✕</button></span></div>').join(''):'<p class="hint">Пока не кормили по записям. Добавьте первое кормление.</p>')
+ +card('Кормления сегодня',(feeds.length?feeds.map(f=>'<div class="entry"><span>'+f.t+' — '+esc(f.f)+(f.react?' <span class="tag bad">'+(f.react==='al'?'аллергия':'запор')+'</span>':'')+'</span><span>'+reactBtnsInner(f)+'<button class="x" data-del="feed" data-id="'+f.id+'">✕</button></span></div>').join(''):'<p class="hint">Пока не кормили по записям. Добавьте первое кормление.</p>')
  +'<button class="btn" id="addfeed">Добавить кормление</button>','pot')
  +card('Советы: как вести дневник',adv(['Записывайте главное сразу — потом восстановить детали сложнее.','Не стремитесь записывать всё идеально: пропуск дня — это нормально.','Рост, вес и прививки проще сверять на плановых осмотрах — и переносить сюда.','Записи о настроении и самочувствии помогут врачу, если что-то забеспокоит.','Периодически просматривайте неделю назад: динамика заметнее на расстоянии.']),'flower');
  const bi=document.getElementById('b_name'),bd=document.getElementById('b_birth');
@@ -383,7 +453,7 @@ RENDER.s3=()=>{
  +'<div class="row"><div style="flex:1"><label>Время</label><input type="time" id="tl_t" value="'+nowHM()+'"></div><div style="flex:1"><label>Цвет</label><select id="tl_c">'+TCOLOR.map(c=>'<option>'+c+'</option>').join('')+'</select></div></div><label>Консистенция</label><select id="tl_k">'+TCONS.map(c=>'<option>'+c+'</option>').join('')+'</select><button class="btn green" id="tl_ok">Добавить</button>','potty')
  +card('Сон',(sl.length?'<div class="hint" style="margin-bottom:4px">Сегодня: '+durTxt(sl.reduce((a,x)=>a+sleepDur(x.s,x.e),0))+' сна</div>'+sl.map(x=>'<div class="entry"><span>'+x.s+'–'+x.e+' • '+QSLEEP[x.q]+' '+QSLEEPL[x.q]+'</span><button class="x" data-del="sleep" data-id="'+x.id+'">✕</button></div>').join(''):'<p class="hint">Записей за сегодня нет.</p>')
  +'<div class="row"><div style="flex:1"><label>С</label><input type="time" id="sl_s"></div><div style="flex:1"><label>По</label><input type="time" id="sl_e"></div></div><label>Как спал</label>'+epick('sl_q',QSLEEP,-1)
- +(timer?'<button class="btn ghost" id="sl_stop">Таймер идёт с '+timer.hm+' — остановить</button>':'<button class="btn ghost" id="sl_start">Запустить таймер сна</button>')
+ +(timer?'<button class="btn ghost" id="sl_stop">Таймер идёт с '+timer.hm+' — малыш проснулся</button>':'<button class="btn ghost" id="sl_start">Запустить таймер сна</button>')
  +'<button class="btn green" id="sl_ok">Добавить сон</button>','sleep')
  +card('Температура тела','<div class="row"><input type="number" step="0.1" id="tmp_v" placeholder="36.6" style="flex:1"><button class="btn" style="flex:0 0 auto;width:auto;padding:12px 18px" id="tmp_ok">Записать</button></div>'
  +(tmp.length?'<p class="hint">Сегодня: '+tmp.map(x=>x.v+'° ('+x.t+')').join(', ')+'</p>':''),'heart')
@@ -396,15 +466,13 @@ RENDER.s3=()=>{
   const x=e.target.closest('[data-del]');if(x){delItem(x.dataset.del,x.dataset.id);RENDER.s3();return}
   if(e.target.id==='tl_ok'){const a=S.get('toilet',[]);a.push({id:Date.now(),d:TODAY(),t:tl_t.value,c:tl_c.value,k:tl_k.value});S.set('toilet',a);toast('Записано');RENDER.s3();return}
   if(e.target.id==='sl_start'){const t=new Date();S.set('timer',{st:t.getTime(),hm:p2(t.getHours())+':'+p2(t.getMinutes())});RENDER.s3();return}
-  if(e.target.id==='sl_stop'){const tm=S.get('timer',null);if(tm){const t=new Date();const sd=new Date(tm.st);const st=sd<new Date(t.getFullYear(),t.getMonth(),t.getDate())?null:p2(sd.getHours())+':'+p2(sd.getMinutes());if(st===null){toast('Таймер с прошлого дня — укажите время вручную')}else{S.set('pendingSleep',{s:st,e:p2(t.getHours())+':'+p2(t.getMinutes())});toast('Время подставлено — выберите качество')}S.set('timer',null)}RENDER.s3();return}
+  if(e.target.id==='sl_stop'){sleepWakeSave();return}
   if(e.target.id==='sl_ok'){const s=sl_s.value,e=sl_e.value;let qi=-1;const q=document.querySelectorAll('#sl_q button');q.forEach((b,i)=>{if(b.classList.contains('on'))qi=i});if(!s||!e||qi<0){toast('Укажите время и качество');return}const a=S.get('sleep',[]);a.push({id:Date.now(),d:TODAY(),s:s,e:e,q:qi});S.set('sleep',a);toast('Сон записан');RENDER.s3();return}
   if(e.target.id==='tmp_ok'){const v=parseFloat(tmp_v.value.replace(',','.'));if(!v||v<30||v>45){toast('Введите температуру от 30 до 45');return}const a=S.get('temp',[]);a.push({id:Date.now(),d:TODAY(),t:nowHM(),v:v});S.set('temp',a);toast('Температура записана');RENDER.s3();return}
   if(e.target.id==='md_ok'){let mi=-1;document.querySelectorAll('#md_e button').forEach((b,i)=>{if(b.classList.contains('on'))mi=i});if(mi<0){toast('Выберите смайлик');return}const a=S.get('mood',[]);a.push({id:Date.now(),d:TODAY(),t:nowHM(),e:mi});S.set('mood',a);toast('Настроение записано');RENDER.s3();return}
   if(e.target.id==='hl_ok'){const a=S.get('health',[]).filter(x=>x.d!==TODAY());a.push({id:Date.now(),d:TODAY(),t:nowHM(),n:hl_n.value,m:hl_m.value});S.set('health',a);toast('Сохранено');return}
  };
  document.getElementById('s3').onchange=e=>{if(e.target.dataset.v){const v=S.get('vacc',{});v[e.target.dataset.v]=e.target.checked;S.set('vacc',v)}};
- const pend=S.get('pendingSleep',null);
- if(pend){document.getElementById('sl_s').value=pend.s;document.getElementById('sl_e').value=pend.e;S.set('pendingSleep',null)}
  document.querySelectorAll('#sl_q button,#md_e button').forEach(b=>b.onclick=()=>{const w=b.parentNode;[...w.children].forEach(c=>c.classList.remove('on'));b.classList.add('on')});
 };
 
@@ -460,7 +528,8 @@ RENDER.s6=()=>{
  +card('Туалет за неделю',labels.map((l,i)=>bar(l,tc[i],maxT,'p')).join('')+'<p class="hint">Стул в этом возрасте — 1–2 раза в день. Резкое изменение цвета или консистенции дольше 2 дней — повод сообщить педиатру.</p>','potty')
  +card('Настроение за неделю',(mSum?MOOD.map((e,i)=>bar(e+' '+MOODL[i],moodCount[i],Math.max(...moodCount,1),i<2?'g':'p')).join(''):'<p class="hint">Отметьте настроение в «Состоянии» или в быстром меню — и здесь появится сводка.</p>'),'mood')
  +card('Советы по улучшению дня',adv(['Если ночных пробуждений много — проверьте: не поздновато ли укладывание и не пересыпается ли днём.','Мало кормлений или отказ от еды в течение дня — не подгоняйте, посмотрите неделю целиком.','Стабильное «плохое» настроение после обеда часто означает, что не хватает раннего дневного сна.','Регулярность режима сама по себе улучшает поведение: известное будущее успокаивает малыша.','Если в статистике что-то беспокоит — покажите сводку педиатру: цифры говорят иногда громче памяти.']),'chart')
- +'<p class="hint" style="text-align:center;margin-bottom:20px">Сводка строится с 00:00 до 00:00, данные приходят со всех вкладок.</p>';document.getElementById('s6').onclick=e=>{const r=e.target.closest('[data-react]');if(r){markReact(r.dataset.id,r.dataset.react);return}const x=e.target.closest('[data-delstop]');if(x){S.set('stop',S.get('stop',[]).filter(z=>String(z.id)!==x.dataset.delstop));RENDER.s6();if(document.getElementById('s4').classList.contains('on'))RENDER.s4()}};
+ +'<p class="hint" style="text-align:center;margin-bottom:20px">Сводка строится с 00:00 до 00:00, данные приходят со всех вкладок.</p>';
+ document.getElementById('s6').onclick=e=>{const r=e.target.closest('[data-react]');if(r){markReact(r.dataset.id,r.dataset.react);return}const x=e.target.closest('[data-delstop]');if(x){S.set('stop',S.get('stop',[]).filter(z=>String(z.id)!==x.dataset.delstop));RENDER.s6();if(document.getElementById('s4').classList.contains('on'))RENDER.s4()}};
 };
 
 // ---------- вкладка 7: мама ----------
@@ -472,6 +541,7 @@ RENDER.s7=()=>{
  document.getElementById('s7').innerHTML=
  card('Как вы себя чувствуете?',(rec?'<p class="hint">Сегодня отмечено: '+MMAMA[rec.e]+' '+MMAMAL[rec.e]+'</p>':'')+'<div class="epick" id="mm_e">'+MMAMA.map((e,i)=>'<button data-i="'+i+'"'+(rec&&i===rec.e?' class="on"':'')+'>'+e+'</button>').join('')+'</div><div id="mm_adv">'+(rec?'<div class="box"><span class="bo">'+MMAMA[rec.e]+'</span><p>'+MMAMAADV[rec.e][1]+'</p></div>':'')+'</div>','flower')
  +card('Сводка дня','<div class="kv"><span>Кормлений сегодня</span><b>'+feeds+'</b></div><div class="kv"><span>Сна записано</span><b>'+durTxt(sl)+'</b></div><div class="kv"><span>Настроений отмечено</span><b>'+(md.length?md.map(x=>MOOD[x.e]).join(' '):'—')+'</b></div><p class="hint">День сложился, даже если было не всё идеально — вы молодец.</p>','chart')
+ +aiReport()
  +card('Режим дня мамы',adv(['Сон 7–8 часов — лучше рваными подходами, чем совсем без сна.','Стремитесь к одному «окну отдыха» в день: даже 20 минут тишины восстанавливают.','Делегируйте: уборка и готовка — задача семьи, а не личный подвиг.','Пейте воду и ешьте по расписанию — забытые обеды и вымотают, и ухудшат лактацию.','Двигайтесь: прогулка с коляской — уже активность.']),'clock')
  +card('Уход за собой',adv(['Душ и привычная skincare-рутина — не роскошь, а база для хорошего настроения.','Выход «в свет» хотя бы раз в неделю — на встречу, в кафе, куда угодно — возвращает «себя».','Просите помощи прямо: «помоги, пожалуйста, с ужином» работает лучше намёков.','Меньше сравнивайте себя с другими мамами — у каждого ребёнка свой темп.','Говорите о своих чувствах вслух: подавленные эмоции копятся, названные — рассеиваются.','Если тревога и грусть держатся больше двух недель — поговорите с психологом: это нормальная забота о себе.']),'flower');
  let mi=rec?rec.e:-1;
